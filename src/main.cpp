@@ -2,38 +2,42 @@
 #include <USBMIDI.h>
 
 USBMIDI midi;
-const uint8_t rowPins[8] = {PA1,PA2,PA3,PA4,PA5,PA6,PA7,PB0};
-const uint8_t colPins[8] = {PB1,PB10,PB12,PB13,PB14,PB15,PA8,PA15};
-bool keyState[64] = {false};
-uint8_t keyNote[64] = {0};
+
+// A0-A7 di keyboard disambung ke A0-A7 di Blackpill
+// B0-B7 di keyboard disambung ke B0-B7 di Blackpill
+const uint8_t pinA[8] = {PA0, PA1, PA2, PA3, PA4, PA5, PA6, PA7};
+const uint8_t pinB[8] = {PB0, PB1, PB2, PB3, PB4, PB5, PB6, PB7};
+
+bool state[64] = {false};
 
 void setup() {
   midi.begin();
   for (int i = 0; i < 8; i++) {
-    pinMode(rowPins[i], OUTPUT);
-    digitalWrite(rowPins[i], HIGH);
-    pinMode(colPins[i], INPUT_PULLUP);
+    pinMode(pinA[i], INPUT_PULLUP);
+    pinMode(pinB[i], INPUT);
   }
 }
 
 void loop() {
-  for (int r = 0; r < 8; r++) {
-    digitalWrite(rowPins[r], LOW);
-    delayMicroseconds(30);
-    for (int c = 0; c < 8; c++) {
-      int idx = r * 8 + c;
-      if (idx >= 61) continue;
-      bool pressed = digitalRead(colPins[c]) == LOW;
-      if (pressed && !keyState[idx]) {
-        keyNote[idx] = 36 + idx;
-        midi.sendNoteOn(0, keyNote[idx], 100);
+  for (int b = 0; b < 8; b++) {
+    pinMode(pinB[b], OUTPUT);
+    digitalWrite(pinB[b], LOW);
+    delayMicroseconds(50);
+
+    for (int a = 0; a < 8; a++) {
+      int idx = b * 8 + a;
+      bool pressed = (digitalRead(pinA[a]) == LOW);
+      int note = 36 + idx; // mulai dari C2, 61 tuts
+
+      if (pressed && !state[idx] && note < 97) {
+        midi.sendNoteOn(0, note, 100);
       }
-      if (!pressed && keyState[idx]) {
-        midi.sendNoteOff(0, keyNote[idx], 0);
+      if (!pressed && state[idx] && note < 97) {
+        midi.sendNoteOff(0, note, 0);
       }
-      keyState[idx] = pressed;
+      state[idx] = pressed;
     }
-    digitalWrite(rowPins[r], HIGH);
+
+    pinMode(pinB[b], INPUT);
   }
-  delay(2);
 }
